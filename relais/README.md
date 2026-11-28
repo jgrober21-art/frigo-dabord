@@ -24,6 +24,14 @@ Les compteurs repartent à zéro chaque jour à minuit UTC. Pour changer un quot
    - facultatif, type Text : `MENUS_PAR_JOUR`, `PHOTOS_PAR_JOUR`, `TOTAL_PAR_JOUR`
 7. Noter l'adresse du Worker et la reporter dans `index.html`, constante `RELAY`. Adresse actuelle : `https://frigo.jgrober21.workers.dev`.
 
+## Suivi par personne
+
+Le relais garde, pour chaque personne et chaque mois, le nombre de menus, de photos et de lectures d'étiquette réussis, et les jetons consommés (environ 13 mois d'historique).
+
+Pour le consulter : ajouter un secret `ADMIN_CLE` (mot de passe au choix), puis ouvrir `https://frigo.jgrober21.workers.dev/rapport?cle=<ADMIN_CLE>`.
+
+Le coût est estimé en dollars avec `PRIX_ENTREE` et `PRIX_SORTIE` (défaut 2 et 10 $ par million de jetons). Pour inclure les lectures d'étiquette, renseigner `PRIX_RAPIDE_ENTREE` et `PRIX_RAPIDE_SORTIE` d'après la page tarifs d'Anthropic.
+
 ## Gestion
 
 - Retirer quelqu'un : supprimer sa ligne dans `CODES`.

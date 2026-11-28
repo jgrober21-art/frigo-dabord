@@ -7,6 +7,10 @@
 //   PHOTOS_PAR_JOUR  (texte)   photos d'étagère par personne et par jour         (défaut 5)
 //   TOTAL_PAR_JOUR   (texte)   toutes demandes IA confondues, pour toute la famille (défaut 10)
 //   ORIGINES         (texte)   sites autorisés, séparés par des virgules (défaut https://jgrober21-art.github.io)
+//   ADMIN_CLE        (secret)  mot de passe de la page de rapport : https://<adresse du relais>/rapport?cle=...
+//   PRIX_ENTREE      (texte)   $ par million de jetons lus, modèle des menus    (défaut 2)
+//   PRIX_SORTIE      (texte)   $ par million de jetons écrits, modèle des menus (défaut 10)
+//   PRIX_RAPIDE_ENTREE / PRIX_RAPIDE_SORTIE (texte)  idem pour le modèle des étiquettes (sans valeur : coût non estimé)
 // Liaison KV (Settings > Bindings) : un espace KV lié sous le nom QUOTA.
 
 const MODELE = 'claude-sonnet-5-5';
@@ -26,6 +30,7 @@ export default {
     };
     const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'content-type': 'application/json' } });
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (req.method === 'GET' && new URL(req.url).pathname === '/rapport') return rapport(req, env);
     if (req.method !== 'POST') return json({ error: 'Méthode non autorisée' }, 405);
     if (!origines.includes(origin)) return json({ error: 'Site non autorisé' }, 403);
 
@@ -72,6 +77,62 @@ export default {
       body: JSON.stringify({ model: kind === 'label' ? MODELE_RAPIDE : MODELE, max_tokens: PLAFOND_SORTIE[kind], messages: m }),
     });
     const out = await r.text();
+    if (r.ok) {
+      try {
+        const u = JSON.parse(out).usage || {};
+        const rapide = kind === 'label';
+        const kMois = `mois:${jour.slice(0, 7)}:${qui}`;
+        const m = JSON.parse((await env.QUOTA.get(kMois)) || '{}');
+        m[seau] = (m[seau] || 0) + 1;
+        const pre = rapide ? 'r_' : '';
+        m[pre + 'entree'] = (m[pre + 'entree'] || 0) + (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+        m[pre + 'sortie'] = (m[pre + 'sortie'] || 0) + (u.output_tokens || 0);
+        await env.QUOTA.put(kMois, JSON.stringify(m), { expirationTtl: 60 * 60 * 24 * 400 });
+      } catch {}
+    }
     return new Response(out, { status: r.status, headers: { ...cors, 'content-type': 'application/json' } });
   },
 };
+
+async function rapport(req, env) {
+  const html = (body, s = 200) => new Response(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport Frigo d'abord</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:24px;color:#1d1a17}h1{font-size:24px}h2{font-size:19px;margin-top:28px}table{border-collapse:collapse;width:100%;max-width:820px}th,td{padding:8px 10px;border-bottom:1px solid #e6e0d9;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{background:#f3f3f3}tr.t td{font-weight:600}p{color:#6b625a;max-width:70ch}.w{overflow-x:auto}</style></head><body>${body}</body></html>`, { status: s, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  const cle = new URL(req.url).searchParams.get('cle') || '';
+  if (!env.ADMIN_CLE || cle !== env.ADMIN_CLE) return html('<h1>Accès refusé</h1>', 403);
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = v => (v === undefined || v === '' || isNaN(+v)) ? null : +v;
+  const pE = num(env.PRIX_ENTREE) ?? 2, pS = num(env.PRIX_SORTIE) ?? 10;
+  const rE = num(env.PRIX_RAPIDE_ENTREE), rS = num(env.PRIX_RAPIDE_SORTIE);
+  const lignes = [];
+  let cursor;
+  do {
+    const l = await env.QUOTA.list({ prefix: 'mois:', cursor });
+    for (const k of l.keys) {
+      const [, mois, ...q] = k.name.split(':');
+      const m = JSON.parse((await env.QUOTA.get(k.name)) || '{}');
+      lignes.push({ mois, qui: q.join(':'), ...m });
+    }
+    cursor = l.list_complete ? null : l.cursor;
+  } while (cursor);
+  if (!lignes.length) return html("<h1>Rapport Frigo d'abord</h1><p>Aucune utilisation enregistrée pour l'instant.</p>");
+  const fmt = n => n.toLocaleString('fr-FR');
+  const cout = m => {
+    let c = ((m.entree || 0) * pE + (m.sortie || 0) * pS) / 1e6, sur = true;
+    if ((m.r_entree || m.r_sortie)) { if (rE === null || rS === null) sur = false; else c += ((m.r_entree || 0) * rE + (m.r_sortie || 0) * rS) / 1e6; }
+    return { c, sur };
+  };
+  const mois = [...new Set(lignes.map(l => l.mois))].sort().reverse();
+  let body = `<h1>Rapport Frigo d'abord</h1><p>Utilisations réussies de l'IA par personne et par mois, et coût estimé en dollars aux tarifs indiqués dans les réglages du relais (${pE} $ et ${pS} $ par million de jetons lus et écrits). L'estimation est à rapprocher des dépenses affichées sur la console Anthropic.</p>`;
+  for (const mo of mois) {
+    const L = lignes.filter(l => l.mois === mo).sort((a, b) => a.qui.localeCompare(b.qui));
+    const tot = { menu: 0, photo: 0, label: 0, entree: 0, sortie: 0, c: 0, sur: true };
+    const rows = L.map(m => {
+      const { c, sur } = cout(m);
+      tot.menu += m.menu || 0; tot.photo += m.photo || 0; tot.label += m.label || 0;
+      tot.entree += (m.entree || 0) + (m.r_entree || 0); tot.sortie += (m.sortie || 0) + (m.r_sortie || 0); tot.c += c; tot.sur = tot.sur && sur;
+      return `<tr><td>${esc(m.qui)}</td><td>${m.menu || 0}</td><td>${m.photo || 0}</td><td>${m.label || 0}</td><td>${fmt((m.entree || 0) + (m.r_entree || 0))}</td><td>${fmt((m.sortie || 0) + (m.r_sortie || 0))}</td><td>${sur ? '' : '≥ '}${c.toFixed(2).replace('.', ',')} $</td></tr>`;
+    }).join('');
+    body += `<h2>${esc(mo)}</h2><div class="w"><table><tr><th>Personne</th><th>Menus</th><th>Photos</th><th>Étiquettes</th><th>Jetons lus</th><th>Jetons écrits</th><th>Coût estimé</th></tr>${rows}<tr class="t"><td>Total</td><td>${tot.menu}</td><td>${tot.photo}</td><td>${tot.label}</td><td>${fmt(tot.entree)}</td><td>${fmt(tot.sortie)}</td><td>${tot.sur ? '' : '≥ '}${tot.c.toFixed(2).replace('.', ',')} $</td></tr></table></div>`;
+  }
+  body += `<p>« ≥ » : le coût des lectures d'étiquette n'est pas compté, faute de tarif renseigné (PRIX_RAPIDE_ENTREE et PRIX_RAPIDE_SORTIE). Les données sont gardées environ 13 mois.</p>`;
+  return html(body);
+}
