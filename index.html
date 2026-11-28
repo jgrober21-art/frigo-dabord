@@ -241,7 +241,7 @@ function save(){try{localStorage.setItem('fda_s',JSON.stringify(S));localStorage
 const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const getKey=()=>LS('fda_key').trim();
 const hasKey=()=>!!getKey();
-function aiState(){document.querySelectorAll('.ai').forEach(b=>b.disabled=!hasKey());
+function aiState(){
   $('#aiNote').innerHTML=hasKey()?'':`<div class="notice">Pour la reconnaissance par photo et la composition des menus, ajoutez votre clé API dans <a href="#reglages">Réglages</a>. La saisie manuelle et le code-barres fonctionnent sans clé.</div>`;
   const o=$('#out');if(hasKey()&&$('#nokey'))o.innerHTML='';if(!hasKey()&&!o.innerHTML)o.innerHTML=`<div class="notice" id="nokey">Ajoutez votre clé API dans <a href="#reglages">Réglages</a> pour composer des menus.</div>`}
 
@@ -292,6 +292,7 @@ $('#txBtn').onclick=()=>{const z=$('#txZone').value;const L=$('#txIn').value.spl
 
 /* ---------- appels à Claude ---------- */
 function b64(blob){return new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(blob)})}
+function needKey(){openDlg(`<h3>Clé API nécessaire</h3><p>La composition des menus et la reconnaissance par photo passent par l'API Claude. Collez votre clé dans Réglages, puis cliquez sur Enregistrer.</p><div class="row"><button class="primary" id="gK">Aller aux réglages</button><button class="ghost" id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg;$('#gK').onclick=()=>{closeDlg();go('reglages');$('#keyIn').focus()}}
 async function ask(prompt,opts={},keyOverride){const key=keyOverride||getKey();if(!key)throw {message:'Ajoutez votre clé API dans Réglages.'};
   const quick=opts.modelTier==='quick';
   const model=quick?'claude-haiku-5-5':(LS('fda_model')||'claude-sonnet-5-5');
@@ -313,7 +314,7 @@ async function shrink(f){const u=URL.createObjectURL(f);const im=new Image();awa
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);return await new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
 
 /* ---------- photo ---------- */
-$('#phBtn').onclick=()=>$('#phFile').click();
+$('#phBtn').onclick=()=>hasKey()?$('#phFile').click():needKey();
 $('#phFile').onchange=async e=>{const fs=[...e.target.files].slice(0,4);e.target.value='';if(!fs.length)return;
   openDlg(loading('Je regarde ce qu\'il y a sur '+(fs.length>1?'les photos':'la photo')+'…'));
   try{const imgs=await Promise.all(fs.map(shrink));const zf=$('#phZone').value;
@@ -388,7 +389,7 @@ function loadSettings(){$('#keyIn').value=getKey();$('#modelIn').value=LS('fda_m
 $('#keySave').onclick=()=>{try{localStorage.setItem('fda_key',$('#keyIn').value.trim());localStorage.setItem('fda_model',$('#modelIn').value)}catch(e){}loadSettings();aiState();toast('Réglages enregistrés')};
 $('#keyDel').onclick=()=>{try{localStorage.removeItem('fda_key')}catch(e){}loadSettings();aiState();toast('Clé effacée')};
 $('#keyTest').onclick=async()=>{const k=$('#keyIn').value.trim();if(!k){$('#keyMsg').textContent='Saisissez une clé.';return}
-  $('#keyMsg').textContent='Test en cours…';try{const r=await ask('Réponds exactement {"ok":true}',{modelTier:'quick'},k);$('#keyMsg').textContent=r&&r.ok?'La clé fonctionne.':'Réponse inattendue, mais la clé est acceptée.'}catch(e){$('#keyMsg').textContent=e.message}};
+  $('#keyMsg').textContent='Test en cours…';try{const r=await ask('Réponds exactement {"ok":true}',{modelTier:'quick'},k);try{localStorage.setItem('fda_key',k);localStorage.setItem('fda_model',$('#modelIn').value)}catch(x){}aiState();$('#keyMsg').textContent='La clé fonctionne et est enregistrée.'}catch(e){$('#keyMsg').textContent=e.message}};
 $('#expBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'frigo-dabord',version:1,date:new Date().toISOString(),S,C},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='frigo-dabord-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
 $('#impBtn').onclick=()=>$('#impFile').click();
@@ -423,7 +424,7 @@ RÈGLES :
 - Un aliment du congélateur demande d'anticiper la décongélation : indique-le dans "vigilance".
 ${p.restes?'- Les restes ou préparations d\'un repas peuvent être réutilisés dans un suivant ; dis-le dans "anti_gaspi".\n':''}- Étapes claires, quantités pour ${p.nPers} personnes, pas de texte hors JSON.`}
 let busy=false;
-$('#mform').onsubmit=async e=>{e.preventDefault();if(busy||!hasKey())return;if(!S.items.length){toast('Ajoutez d\'abord des aliments');return go('ajouter')}
+$('#mform').onsubmit=async e=>{e.preventDefault();if(busy)return;if(!hasKey())return needKey();if(!S.items.length){toast('Ajoutez d\'abord des aliments');return go('ajouter')}
   readPrefs();save();const p=S.prefs,n=Math.max(1,Math.min(14,+p.nRepas||1));busy=true;$('#genBtn').disabled=true;
   $('#out').innerHTML=loading(`Je compose ${n} repas avec ce que vous avez…`);
   try{const r=await ask(brief(p)+`
@@ -455,7 +456,8 @@ $('#out').addEventListener('click',async e=>{if(e.target.id==='copy'){const t=(C
   const b=e.target.closest('[data-a]');if(!b)return;const k=+b.closest('.recipe').dataset.k,r=C.last.menu[k];
   if(b.dataset.a==='keep'){C.saved.unshift({...r,cuisine:false,garde:new Date().toISOString()});save();renderCarnet();toast('Gardée au carnet')}
   if(b.dataset.a==='cook')cooked(k);
-  if(b.dataset.a==='swap'&&hasKey()&&!busy){busy=true;b.disabled=true;b.textContent='Je cherche…';
+  if(b.dataset.a==='swap'&&!hasKey())return needKey();
+  if(b.dataset.a==='swap'&&!busy){busy=true;b.disabled=true;b.textContent='Je cherche…';
     try{const x=await ask(brief(C.last.prefs||S.prefs)+`
 Les autres repas prévus sont : ${C.last.menu.filter((_,j)=>j!==k).map(m=>m.titre).join(' ; ')}. Ils utilisent déjà une partie du stock.
 Propose une seule recette pour le repas ${r.repas||k+1}, différente de « ${r.titre} » et des autres. Réponds uniquement en JSON : {"recette":${RECIPE}}`,{modelTier:'default'});
