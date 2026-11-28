@@ -206,7 +206,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:60vh;object-fit:c
       </div>
       <div class="card">
         <h3>Sauvegarde et transfert</h3>
-        <p>Le stock et le carnet sont enregistrés sur cet appareil. Pour les copier sur un autre téléphone : exportez ici, puis importez le fichier là-bas.</p>
+        <p>Le stock et le carnet sont enregistrés sur cet appareil. Pour les partager avec un autre téléphone : exportez ici, puis importez le fichier là-bas, en fusionnant avec ce qui s'y trouve déjà ou en remplaçant.</p>
         <div class="row"><button id="expBtn">Exporter</button><button id="impBtn">Importer</button></div>
         <input type="file" id="impFile" accept="application/json,.json" hidden>
       </div>
@@ -420,8 +420,24 @@ $('#expBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'frigo-dabord
 $('#impBtn').onclick=()=>$('#impFile').click();
 $('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d;
   try{d=JSON.parse(await f.text());if(!d||!d.S||!Array.isArray(d.S.items))throw 0}catch(x){toast("Ce fichier n'est pas une sauvegarde Frigo d'abord");return}
-  openDlg(`<h3>Importer la sauvegarde ?</h3><p>${d.S.items.length} aliments et ${(d.C&&d.C.saved||[]).length} recettes. Les données actuelles de cet appareil seront remplacées.</p><div class="row"><button class="primary" id="iOk">Remplacer</button><button class="ghost" id="eX">Annuler</button></div>`);
-  $('#eX').onclick=closeDlg;$('#iOk').onclick=()=>{S=Object.assign({items:[],codes:{},base:[],equip:[],prefs:{}},d.S);C=Object.assign({saved:[],last:null},d.C||{});save();$('#out').innerHTML='';renderAll();aiState();closeDlg();toast('Sauvegarde importée')}};
+  const nI=d.S.items.length,nR=(d.C&&d.C.saved||[]).length;
+  openDlg(`<h3>Importer la sauvegarde</h3><p>Le fichier contient ${nI} aliment${nI>1?'s':''} et ${nR} recette${nR>1?'s':''} gardée${nR>1?'s':''}.</p>
+  <p><strong>Fusionner</strong> ajoute ces aliments et recettes à ceux de cet appareil, sans rien effacer ; les doublons exacts sont ignorés.<br><strong>Remplacer</strong> efface le stock et le carnet de cet appareil et les remplace par ceux du fichier.</p>
+  <div class="row"><button class="primary" id="iMerge">Fusionner</button><button id="iOk">Remplacer</button><button class="ghost" id="eX">Annuler</button></div>`);
+  $('#eX').onclick=closeDlg;
+  $('#iMerge').onclick=()=>{const r=mergeImport(d);save();renderAll();aiState();closeDlg();
+    toast(`${r.added} aliment${r.added>1?'s':''} ajouté${r.added>1?'s':''}`+(r.dup?`, ${r.dup} doublon${r.dup>1?'s':''} ignoré${r.dup>1?'s':''}`:'')+(r.rec?`, ${r.rec} recette${r.rec>1?'s':''}`:''))};
+  $('#iOk').onclick=()=>{S=Object.assign({items:[],codes:{},base:[],equip:[],prefs:{}},d.S);C=Object.assign({saved:[],last:null},d.C||{});save();$('#out').innerHTML='';renderAll();aiState();closeDlg();toast('Sauvegarde importée')}};
+function mergeImport(d){const norm=v=>String(v??'').trim().toLowerCase();
+  const sig=i=>[norm(i.nom),i.zone,norm(i.qte),i.dlc||''].join('|');
+  const have=new Set(S.items.map(sig));let added=0,dup=0;
+  for(const i of d.S.items){if(!i||!i.nom||!Z[i.zone])continue;const k=sig(i);if(have.has(k)){dup++;continue}
+    have.add(k);S.items.push({id:nid(),nom:String(i.nom),qte:String(i.qte||''),zone:i.zone,dlc:/^\d{4}-\d{2}-\d{2}$/.test(i.dlc||'')?i.dlc:'',prio:!!i.prio,...(i.ean?{ean:String(i.ean)}:{})});added++}
+  for(const [c,n] of Object.entries(d.S.codes||{}))if(!S.codes[c])S.codes[c]=String(n);
+  for(const b of (d.S.base||[]))if(!S.base.includes(b))S.base.push(String(b));
+  const titres=new Set(C.saved.map(r=>norm(r.titre)));let rec=0;
+  for(const r of (d.C&&d.C.saved||[]))if(r&&r.titre&&!titres.has(norm(r.titre))){C.saved.push(r);titres.add(norm(r.titre));rec++}
+  return {added,dup,rec}}
 $('#wipeBtn').onclick=()=>{openDlg(`<h3>Tout effacer ?</h3><p>Le garde-manger, le carnet et les codes-barres mémorisés seront supprimés de cet appareil. Cette action est définitive ; exportez d'abord si besoin.</p><div class="row"><button class="primary" id="wOk">Effacer</button><button class="ghost" id="eX">Annuler</button></div>`);
   $('#eX').onclick=closeDlg;$('#wOk').onclick=()=>{S={items:[],codes:{},base:STAPLES.slice(0,9),equip:["Four","Plaques","Micro-ondes"],prefs:{}};C={saved:[],last:null};save();$('#out').innerHTML='';renderAll();aiState();closeDlg();toast('Données effacées')}};
 
