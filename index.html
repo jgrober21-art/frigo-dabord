@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#c8352a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Frigo d'abord</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chef de famille, chaleureux et précis, zéro gaspillage
+   IDEA: le carnet de cuisine accroché au frigo, avec ses trois rayons
+   PICTURE: l'inventaire lui-même, trois colonnes frigo / congélateur / placards
+   COLOUR and TYPE: rouge tomate en bandeau, olive et moutarde en appui ; Young Serif + Inter
+   LAYOUT: bandeau, onglets, outil au premier écran ; une colonne sous 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141110);--ink:light-dark(#1d1a17,#f3eee8);--mute:light-dark(#6b625a,#a89e94);
+--tom:light-dark(#c8352a,#d9483c);--olive:light-dark(#4f6228,#a3bd6e);--mus:light-dark(#b98200,#f0b92a);--cold:light-dark(#2f6382,#7fb3d3);
+--line:light-dark(#e6e0d9,#2e2825);--soft:light-dark(#f7f4f0,#1c1816);--card:light-dark(#ffffff,#191514)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,50px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:20px;line-height:1.2}
+.top{background:var(--tom);color:#fff;padding-bottom:0}
+.top p{margin:.4em 0 0;opacity:.92;max-width:60ch}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.stat{background:rgba(255,255,255,.16);border-radius:999px;padding:5px 14px;font-size:14px}
+nav{display:flex;gap:4px;margin-top:22px;overflow-x:auto}
+nav button{flex:none;background:transparent;color:#fff;border:0;border-radius:12px 12px 0 0;padding:12px 18px;font:500 15px Inter,sans-serif;cursor:pointer;min-height:44px}
+nav button[aria-current=true]{background:var(--bg);color:var(--ink)}
+button,.btn{font:500 15px Inter,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.primary{background:var(--tom);border-color:var(--tom);color:#fff}
+.ghost{background:transparent}
+.small{min-height:36px;padding:6px 12px;font-size:14px}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.view{display:none}.view.on{display:block}
+.zones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.zone{background:var(--soft);border-radius:16px;padding:14px;min-height:220px}
+.zone h3{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.zone h3 small{font:500 14px Inter,sans-serif;color:var(--mute)}
+.z-frigo h3{color:var(--olive)}.z-congel h3{color:var(--cold)}.z-placard h3{color:var(--mus)}
+.it{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
+.it .n{flex:1;font-weight:500}.it .q{color:var(--mute);font-size:14px;white-space:nowrap}
+.tag{font-size:12px;border-radius:999px;padding:2px 8px;white-space:nowrap;font-weight:600}
+.t-late{background:var(--tom);color:#fff}.t-soon{background:light-dark(#fde7c2,#4a3507);color:light-dark(#7a5200,#f6cf72)}
+.t-week{background:light-dark(#eef1e4,#252c18);color:var(--olive)}.t-prio{background:light-dark(#fbe1de,#46201c);color:var(--tom)}
+.empty{color:var(--mute);font-size:14px;padding:8px 2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;padding:6px 12px;border-radius:999px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--olive);border-color:var(--olive);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card p{margin:.4em 0 1em;color:var(--mute);font-size:15px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:600;margin-bottom:8px}
+.recipe{border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px;background:var(--card)}
+.recipe .meta{color:var(--mute);font-size:14px;margin:.3em 0 .8em}
+.recipe ol{padding-left:1.2em}.recipe li{margin-bottom:.35em}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cols ul{margin:.3em 0 0;padding-left:1.1em;font-size:15px}
+.k{font-size:13px;font-weight:600;color:var(--mute)}
+.why{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
+.shop{background:light-dark(#fff7e3,#241b08);border-radius:16px;padding:18px;margin-top:18px}
+.shop label{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px;margin:6px 0}
+.shop input{width:22px;min-height:22px}
+.notice{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px;margin-top:14px}
+.load{display:flex;gap:12px;align-items:center;padding:24px 0;color:var(--mute)}
+.pot{width:28px;height:28px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--tom);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.pot{animation:none}}
+dialog{border:0;border-radius:16px;padding:0;max-width:min(560px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:20px}.dlg .row{margin-top:14px}
+.rv{display:grid;grid-template-columns:28px minmax(0,1fr) 120px;gap:8px;align-items:center;margin-bottom:8px}
+.rv input[type=checkbox]{width:22px;min-height:22px}
+video{width:100%;border-radius:12px;background:#000;max-height:60vh;object-fit:cover}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+.foot{color:var(--mute);font-size:13px}
+@media(max-width:900px){.zones,.cards,.cols{grid-template-columns:minmax(0,1fr)}.zone{min-height:0}}
+@media(max-width:600px){nav button{padding:10px 12px}.rv{grid-template-columns:28px minmax(0,1fr)}.rv select{grid-column:2}}
+</style>
+</head>
+<body>
+<header class="top band"><div class="wrap">
+  <h1>Frigo d'abord</h1>
+  <p>On cuisine ce qu'on a. On n'achète que ce qui manque.</p>
+  <div class="stats" id="stats"></div>
+  <nav id="nav">
+    <button data-v="stock">Garde-manger</button>
+    <button data-v="ajouter">Ajouter</button>
+    <button data-v="menu">Composer les repas</button>
+    <button data-v="carnet">Carnet</button>
+    <button data-v="reglages">Réglages</button>
+  </nav>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <section class="view" id="v-stock">
+    <div class="row">
+      <input id="q" type="search" placeholder="Chercher un aliment" style="flex:1;max-width:380px" aria-label="Chercher un aliment">
+      <button class="primary" id="addOne">Ajouter un aliment</button>
+      <button class="ghost" data-go="menu">Que cuisiner ?</button>
+    </div>
+    <div class="zones" id="zones"></div>
+    <details class="notice" style="margin-top:20px">
+      <summary><strong>Basiques toujours disponibles</strong> <span class="foot">(considérés comme présents sans être listés)</span></summary>
+      <div class="chips" id="staples" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:10px"><input id="newStaple" placeholder="Autre basique (ex. crème fraîche)" style="max-width:320px"><button class="small" id="addStaple">Ajouter</button></div>
+    </details>
+  </section>
+
+  <section class="view" id="v-ajouter">
+    <h2>Remplir le garde-manger</h2>
+    <div class="cards">
+      <div class="card">
+        <h3>Par photo</h3>
+        <p>Photographiez une étagère du frigo, le congélateur ou un placard. La liste proposée est à valider avant ajout.</p>
+        <label for="phZone">Rangement photographié</label>
+        <select id="phZone"><option value="">Déduire de la photo</option><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placards</option></select>
+        <input type="file" id="phFile" accept="image/*" capture="environment" multiple hidden>
+        <div class="row"><button class="primary ai" id="phBtn">Prendre ou choisir des photos</button></div>
+      </div>
+      <div class="card">
+        <h3>Par code-barres</h3>
+        <p>Visez le code-barres avec la caméra. Le nom du produit est cherché dans Open Food Facts ; un produit déjà scanné est reconnu directement.</p>
+        <label for="bcZone">Rangement</label>
+        <select id="bcZone"><option value="placard">Placards</option><option value="frigo">Frigo</option><option value="congel">Congélateur</option></select>
+        <input type="file" id="bcFile" accept="image/*" capture="environment" hidden>
+        <div class="row"><button class="primary" id="bcLive">Scanner avec la caméra</button><button class="small" id="bcBtn">Depuis une photo</button></div>
+        <div class="row"><input id="bcManual" inputmode="numeric" placeholder="ou taper le code" style="flex:1"><button class="small" id="bcGo">OK</button></div>
+      </div>
+      <div class="card">
+        <h3>En quelques mots</h3>
+        <p>Un aliment par ligne ou séparés par des virgules : « 3 carottes, 200 g de lardons, reste de riz ».</p>
+        <label for="txZone">Rangement</label>
+        <select id="txZone"><option value="frigo">Frigo</option><option value="congel">Congélateur</option><option value="placard">Placards</option></select>
+        <textarea id="txIn" aria-label="Aliments à ajouter" style="margin-top:8px"></textarea>
+        <div class="row"><button class="primary" id="txBtn">Ajouter</button></div>
+      </div>
+    </div>
+    <div id="aiNote"></div>
+  </section>
+
+  <section class="view" id="v-menu">
+    <h2>Composer les repas</h2>
+    <form id="mform" style="margin-top:18px">
+      <div class="grid2">
+        <div><label for="nRepas">Nombre de repas</label><input id="nRepas" type="number" min="1" max="14" value="3"></div>
+        <div><label for="nPers">Personnes à table</label><input id="nPers" type="number" min="1" max="30" value="4"></div>
+        <div><label for="moment">Moments</label><select id="moment"><option>Dîners</option><option>Déjeuners</option><option>Déjeuners et dîners</option><option>Brunch</option></select></div>
+        <div><label for="occ">Occasion</label><select id="occ"><option value="famille">Tous les jours, en famille</option><option value="amis">On reçoit des amis</option><option value="mixte">Un peu des deux</option></select></div>
+        <div><label for="tps">Temps de préparation par repas</label><select id="tps"><option value="20">20 min max</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="75">1 h 15</option><option value="0">Pas de limite</option></select></div>
+        <div><label for="niv">Niveau de cuisine</label><select id="niv"><option>simple</option><option selected>intermédiaire</option><option>ambitieux</option></select></div>
+        <div><label for="shopMode">Courses</label><select id="shopMode"><option value="aucune">Aucune, uniquement le stock</option><option value="strict" selected>Le strict nécessaire</option><option value="plus">Quelques produits frais pour sublimer</option></select></div>
+        <div><label for="budget">Budget courses max (€, facultatif)</label><input id="budget" type="number" min="0" step="1" placeholder="—"></div>
+      </div>
+      <fieldset style="margin-top:16px"><legend>Équipement disponible</legend><div class="chips" id="equip"></div></fieldset>
+      <div class="grid2">
+        <div><label for="regime">Allergies, régimes, aversions</label><input id="regime" placeholder="ex. sans porc, un enfant n'aime pas les champignons"></div>
+        <div><label for="envie">Envies, style de cuisine</label><input id="envie" placeholder="ex. réconfortant, italien, végétarien deux soirs"></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin:0"><input type="checkbox" id="kids" style="width:22px;min-height:22px"> Enfants à table</label>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin:0"><input type="checkbox" id="restes" checked style="width:22px;min-height:22px"> Les restes d'un repas peuvent servir au suivant</label>
+      </div>
+      <div class="row" style="margin-top:18px"><button class="primary ai" type="submit" id="genBtn">Composer le menu</button><span class="foot" id="invCount"></span></div>
+    </form>
+    <div id="out"></div>
+  </section>
+
+  <section class="view" id="v-carnet">
+    <h2>Carnet de recettes</h2>
+    <p class="foot">Les recettes gardées depuis vos menus.</p>
+    <div id="carnet"></div>
+  </section>
+  <section class="view" id="v-reglages">
+    <h2>Réglages</h2>
+    <div class="cards">
+      <div class="card">
+        <h3>Clé API Claude</h3>
+        <p>La reconnaissance par photo et la composition des menus passent par l'API d'Anthropic, facturée à l'usage sur votre compte. La clé reste dans ce navigateur, sur cet appareil, et n'est envoyée qu'à api.anthropic.com. Créer une clé : <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
+        <label for="keyIn">Clé (commence par sk-ant-)</label>
+        <input id="keyIn" type="password" autocomplete="off" spellcheck="false">
+        <label for="modelIn" style="margin-top:10px">Modèle pour les menus et les photos</label>
+        <select id="modelIn"><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (recommandé)</option><option value="claude-opus-5-5">Claude Opus 5.5 (plus fin, plus cher)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (rapide, économique)</option></select>
+        <div class="row"><button class="primary" id="keySave">Enregistrer</button><button id="keyTest">Tester</button><button class="ghost" id="keyDel">Effacer la clé</button></div>
+        <p class="foot" id="keyMsg" style="margin-top:10px"></p>
+      </div>
+      <div class="card">
+        <h3>Sauvegarde et transfert</h3>
+        <p>Le stock et le carnet sont enregistrés sur cet appareil. Pour les copier sur un autre téléphone : exportez ici, puis importez le fichier là-bas.</p>
+        <div class="row"><button id="expBtn">Exporter</button><button id="impBtn">Importer</button></div>
+        <input type="file" id="impFile" accept="application/json,.json" hidden>
+      </div>
+      <div class="card">
+        <h3>Tout effacer</h3>
+        <p>Vide le garde-manger, le carnet et les codes-barres mémorisés sur cet appareil. La clé API est conservée.</p>
+        <div class="row"><button id="wipeBtn">Effacer les données</button></div>
+      </div>
+    </div>
+  </section>
+  <p class="foot" id="saveNote" style="margin-top:28px"></p>
+</div></main>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const Z={frigo:'Frigo',congel:'Congélateur',placard:'Placards'};
+const STAPLES=["Sel","Poivre","Huile d'olive","Huile neutre","Vinaigre","Moutarde","Farine","Sucre","Ail","Oignons","Bouillon cube","Herbes sèches","Épices courantes","Sauce soja","Concentré de tomate"];
+const EQUIP=["Four","Plaques","Micro-ondes","Robot / blender","Autocuiseur","Cuiseur vapeur","Friteuse à air","Barbecue / plancha"];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={items:[],codes:{},base:STAPLES.slice(0,9),equip:["Four","Plaques","Micro-ondes"],prefs:{}};
+let C={saved:[],last:null};
+let seq=Date.now()%100000;
+const nid=()=>'i'+(seq++).toString(36);
+
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+function days(d){if(!d)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(d+'T00:00')-t)/864e5)}
+function tagOf(i){const d=days(i.dlc);let h='';
+  if(d!==null){if(d<0)h=`<span class="tag t-late">date dépassée</span>`;else if(d<=2)h=`<span class="tag t-soon">${d===0?"aujourd'hui":'dans '+d+' j'}</span>`;else if(d<=6)h=`<span class="tag t-week">dans ${d} j</span>`}
+  if(i.prio)h+=` <span class="tag t-prio">à écouler</span>`;return h}
+function urg(i){const d=days(i.dlc);return (i.prio?-100:0)+(d===null?999:d)}
+
+/* ---------- persistance ---------- */
+function local(){try{const a=localStorage.getItem('fda_s'),b=localStorage.getItem('fda_c');if(a)S=Object.assign(S,JSON.parse(a));if(b)C=Object.assign(C,JSON.parse(b))}catch(e){}}
+function save(){try{localStorage.setItem('fda_s',JSON.stringify(S));localStorage.setItem('fda_c',JSON.stringify(C));$('#saveNote').textContent='Enregistré sur cet appareil.'}catch(e){$('#saveNote').textContent="Enregistrement impossible dans ce navigateur (navigation privée ?). Pensez à exporter."}}
+const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const getKey=()=>LS('fda_key').trim();
+const hasKey=()=>!!getKey();
+function aiState(){document.querySelectorAll('.ai').forEach(b=>b.disabled=!hasKey());
+  $('#aiNote').innerHTML=hasKey()?'':`<div class="notice">Pour la reconnaissance par photo et la composition des menus, ajoutez votre clé API dans <a href="#reglages">Réglages</a>. La saisie manuelle et le code-barres fonctionnent sans clé.</div>`;
+  const o=$('#out');if(hasKey()&&$('#nokey'))o.innerHTML='';if(!hasKey()&&!o.innerHTML)o.innerHTML=`<div class="notice" id="nokey">Ajoutez votre clé API dans <a href="#reglages">Réglages</a> pour composer des menus.</div>`}
+
+/* ---------- rendu ---------- */
+function renderStats(){const n=S.items.length,u=S.items.filter(i=>{const d=days(i.dlc);return i.prio||(d!==null&&d<=2)}).length;
+  $('#stats').innerHTML=`<span class="stat">${n} aliment${n>1?'s':''} en stock</span>`+(u?`<span class="stat">${u} à utiliser vite</span>`:'');
+  $('#invCount').textContent=n?`Le menu partira de vos ${n} aliments, priorité aux dates proches.`:'Le garde-manger est vide : ajoutez d\'abord vos aliments.'}
+function renderStock(){const q=$('#q').value.trim().toLowerCase();
+  $('#zones').innerHTML=Object.keys(Z).map(z=>{const L=S.items.filter(i=>i.zone===z&&(!q||i.nom.toLowerCase().includes(q))).sort((a,b)=>urg(a)-urg(b));
+    return `<div class="zone z-${z}"><h3>${Z[z]} <small>${L.length}</small></h3>${L.map(i=>`<div class="it" data-id="${esc(i.id)}" tabindex="0" role="button"><span class="n">${esc(i.nom)}</span><span class="q">${esc(i.qte)}</span>${tagOf(i)}</div>`).join('')||`<div class="empty">${q?'Aucun résultat':'Rien pour l\'instant'}</div>`}</div>`}).join('');
+  $('#staples').innerHTML=[...new Set([...STAPLES,...S.base])].map(s=>`<button class="chip" aria-pressed="${S.base.includes(s)}" data-st="${esc(s)}">${esc(s)}</button>`).join('');
+  renderStats()}
+function renderEquip(){$('#equip').innerHTML=EQUIP.map(e=>`<button type="button" class="chip" aria-pressed="${S.equip.includes(e)}" data-eq="${esc(e)}">${esc(e)}</button>`).join('')}
+function renderAll(){renderStock();renderEquip();loadPrefs();renderCarnet();if(C.last&&!$('#out').innerHTML)renderMenu(C.last)}
+
+/* ---------- édition ---------- */
+function openDlg(h){$('#dlgBody').innerHTML=h;$('#dlg').showModal()}
+function closeDlg(){$('#dlg').close()}
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
+function editItem(id){const i=S.items.find(x=>x.id===id)||{id:null,nom:'',qte:'',zone:'frigo',dlc:'',prio:false};
+  openDlg(`<h3>${i.id?'Modifier':'Ajouter'} un aliment</h3><div class="grid2" style="margin-top:12px">
+  <div><label for="eN">Aliment</label><input id="eN" value="${esc(i.nom)}"></div>
+  <div><label for="eQ">Quantité</label><input id="eQ" value="${esc(i.qte)}" placeholder="ex. 500 g, 3, un reste"></div>
+  <div><label for="eZ">Rangement</label><select id="eZ">${Object.keys(Z).map(z=>`<option value="${z}"${z===i.zone?' selected':''}>${Z[z]}</option>`).join('')}</select></div>
+  <div><label for="eD">À consommer avant (DLC ou DDM)</label><input id="eD" type="date" value="${esc(i.dlc)}"></div></div>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:12px"><input type="checkbox" id="eP" ${i.prio?'checked':''} style="width:22px;min-height:22px"> À écouler en priorité (entamé, fatigué…)</label>
+  <div class="row"><button class="primary" id="eOk">Enregistrer</button>${i.id?'<button id="eDel">Retirer du stock</button>':''}<button class="ghost" id="eX">Annuler</button></div>`);
+  $('#eX').onclick=closeDlg;
+  if(i.id)$('#eDel').onclick=()=>{S.items=S.items.filter(x=>x.id!==i.id);save();renderStock();closeDlg();toast('Retiré')};
+  $('#eOk').onclick=()=>{const nom=$('#eN').value.trim();if(!nom)return $('#eN').focus();
+    const v={nom,qte:$('#eQ').value.trim(),zone:$('#eZ').value,dlc:$('#eD').value,prio:$('#eP').checked};
+    if(i.id)Object.assign(S.items.find(x=>x.id===i.id),v);else S.items.push({id:nid(),...v});
+    save();renderStock();closeDlg()}}
+$('#zones').addEventListener('click',e=>{const t=e.target.closest('.it');if(t)editItem(t.dataset.id)});
+$('#zones').addEventListener('keydown',e=>{const t=e.target.closest('.it');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();editItem(t.dataset.id)}});
+$('#addOne').onclick=()=>editItem(null);
+$('#q').oninput=renderStock;
+$('#staples').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const s=b.dataset.st;S.base=S.base.includes(s)?S.base.filter(x=>x!==s):[...S.base,s];save();renderStock()});
+$('#addStaple').onclick=()=>{const v=$('#newStaple').value.trim();if(v&&!S.base.includes(v)){S.base.push(v);save();renderStock()}$('#newStaple').value=''};
+$('#equip').addEventListener('click',e=>{const b=e.target.closest('[data-eq]');if(!b)return;const s=b.dataset.eq;S.equip=S.equip.includes(s)?S.equip.filter(x=>x!==s):[...S.equip,s];save();renderEquip()});
+
+/* ---------- saisie texte ---------- */
+function parseLine(t){t=t.trim().replace(/\.$/,'');if(!t)return null;
+  const m=t.match(/^(\d+(?:[.,]\d+)?\s*(?:kg|g|cl|ml|l|pièces?|tranches?|boîtes?|sachets?|pots?|briques?|bouteilles?|paquets?|bottes?)?)\s+(?:de\s+|d')?(.+)$/i);
+  return m?{nom:m[2].charAt(0).toUpperCase()+m[2].slice(1),qte:m[1]}:{nom:t.charAt(0).toUpperCase()+t.slice(1),qte:''}}
+$('#txBtn').onclick=()=>{const z=$('#txZone').value;const L=$('#txIn').value.split(/[\n,;]+/).map(parseLine).filter(Boolean);
+  if(!L.length)return;L.forEach(x=>S.items.push({id:nid(),...x,zone:z,dlc:'',prio:false}));$('#txIn').value='';save();renderStock();toast(L.length+' ajouté'+(L.length>1?'s':'')+' au '+Z[z].toLowerCase())};
+
+/* ---------- appels à Claude ---------- */
+function b64(blob){return new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(blob)})}
+async function ask(prompt,opts={},keyOverride){const key=keyOverride||getKey();if(!key)throw {message:'Ajoutez votre clé API dans Réglages.'};
+  const quick=opts.modelTier==='quick';
+  const model=quick?'claude-haiku-5-5':(LS('fda_model')||'claude-sonnet-5-5');
+  const content=[];for(const im of (opts.images||[]))content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(im)}});
+  content.push({type:'text',text:prompt+'\nRéponds uniquement avec le JSON demandé, sans texte autour ni balises de code.'});
+  let r;
+  try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model,max_tokens:quick?400:16000,messages:[{role:'user',content}]})})}
+  catch(e){throw {message:"Connexion à l'API impossible. Vérifiez le réseau."}}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=(j.error&&j.error.message)||('Erreur '+r.status);
+    throw {message:r.status===401?'Clé API refusée : vérifiez-la dans Réglages.':r.status===429?'Limite atteinte : réessayez dans un moment.':r.status===400&&/credit/i.test(m)?'Crédit API épuisé sur votre compte Anthropic.':m}}
+  if(j.stop_reason==='max_tokens')throw {message:'Réponse trop longue, coupée : demandez moins de repas à la fois.'};
+  const t=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
+  try{return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}catch(e){throw {message:"La réponse n'a pas pu être lue, relancez."}}}
+function loading(t){return `<div class="load"><div class="pot"></div><span>${esc(t)}</span></div>`}
+async function shrink(f){const u=URL.createObjectURL(f);const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=u});
+  const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);return await new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+
+/* ---------- photo ---------- */
+$('#phBtn').onclick=()=>$('#phFile').click();
+$('#phFile').onchange=async e=>{const fs=[...e.target.files].slice(0,4);e.target.value='';if(!fs.length)return;
+  openDlg(loading('Je regarde ce qu\'il y a sur '+(fs.length>1?'les photos':'la photo')+'…'));
+  try{const imgs=await Promise.all(fs.map(shrink));const zf=$('#phZone').value;
+    const r=await ask(`Tu inventories des aliments à partir de photos de frigo, congélateur ou placard, pour une appli anti-gaspillage.
+Liste uniquement les aliments réellement visibles. Ne devine pas ce qui est caché ou illisible.
+Pour chaque aliment : "nom" (nom courant en français, marque seulement si elle est lisible), "qte" (estimation courte : "1 pot", "environ 300 g", "un reste"), "zone" (${zf?`"${zf}"`:'"frigo", "congel" ou "placard" selon la photo'}), "dlc" (date au format AAAA-MM-JJ uniquement si elle est lisible, sinon ""), "sur" (true si identification certaine, false si à vérifier).
+Réponds uniquement en JSON : {"aliments":[{"nom":"","qte":"","zone":"","dlc":"","sur":true}]}`,{images:imgs,modelTier:'default'});
+    review((r&&r.aliments)||[])}
+  catch(err){openDlg(`<h3>Photo non analysée</h3><p>${esc(err.message)}</p><div class="row"><button id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg}};
+function review(L){if(!L.length){openDlg(`<h3>Aucun aliment reconnu</h3><p>Essayez une photo plus proche et mieux éclairée.</p><div class="row"><button id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg;return}
+  openDlg(`<h3>${L.length} aliment${L.length>1?'s':''} repéré${L.length>1?'s':''}</h3><p class="foot">Décochez les erreurs, corrigez les noms. « à vérifier » signale une identification incertaine.</p>
+  ${L.map((a,k)=>`<div class="rv"><input type="checkbox" checked data-k="${k}" aria-label="Garder"><input value="${esc(a.nom)}" data-n="${k}" aria-label="Nom"><select data-z="${k}" aria-label="Rangement">${Object.keys(Z).map(z=>`<option value="${z}"${z===a.zone?' selected':''}>${Z[z]}</option>`).join('')}</select></div>
+  <div class="foot" style="margin:-4px 0 8px 36px">${esc(a.qte||'')}${a.dlc?' · date lue : '+esc(a.dlc):''}${a.sur===false?' · <strong>à vérifier</strong>':''}</div>`).join('')}
+  <div class="row"><button class="primary" id="rOk">Ajouter la sélection</button><button class="ghost" id="eX">Annuler</button></div>`);
+  $('#eX').onclick=closeDlg;
+  $('#rOk').onclick=()=>{let n=0;L.forEach((a,k)=>{if(!$(`[data-k="${k}"]`).checked)return;const nom=$(`[data-n="${k}"]`).value.trim();if(!nom)return;
+    S.items.push({id:nid(),nom,qte:String(a.qte||''),zone:$(`[data-z="${k}"]`).value,dlc:/^\d{4}-\d{2}-\d{2}$/.test(a.dlc||'')?a.dlc:'',prio:false});n++});
+    save();renderStock();closeDlg();toast(n+' ajouté'+(n>1?'s':''));go('stock')}}
+
+/* ---------- code-barres ---------- */
+let zx=null;
+function loadZX(){return zx||(zx=new Promise((r,j)=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=r;s.onerror=j;document.head.appendChild(s)}))}
+async function decode(f){if('BarcodeDetector' in window){try{const bd=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});const r=await bd.detect(await createImageBitmap(f));if(r[0])return r[0].rawValue}catch(e){}}
+  try{await loadZX();const u=URL.createObjectURL(f);try{const res=await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(u);return res.getText()}finally{URL.revokeObjectURL(u)}}catch(e){return null}}
+$('#bcBtn').onclick=()=>$('#bcFile').click();
+$('#bcGo').onclick=()=>{const c=$('#bcManual').value.replace(/\D/g,'');if(c.length>=8)barcode(c,null);else toast('Code à 8 ou 13 chiffres')};
+$('#bcFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;openDlg(loading('Lecture du code-barres…'));
+  const c=await decode(f);if(!c){openDlg(`<h3>Code non lu</h3><p>Reprenez la photo plus près, bien à plat et nette, ou tapez les chiffres sous le code.</p><div class="row"><button id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg;return}
+  barcode(c,f)};
+async function off(c){try{const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(c)+'.json?fields=product_name_fr,product_name,brands,quantity');
+  if(!r.ok)return null;const j=await r.json();if(j.status!==1||!j.product)return null;const p=j.product;
+  const n=String(p.product_name_fr||p.product_name||'').trim();if(!n)return null;const br=String(p.brands||'').split(',')[0].trim();
+  return {nom:br&&!n.toLowerCase().includes(br.toLowerCase())?n+' '+br:n,qte:String(p.quantity||'')}}catch(e){return null}}
+async function barcode(c,f){let guess=S.codes[c]||'',qte='',src=guess?'known':'';
+  if(!guess){openDlg(loading('Code '+c+' : recherche dans Open Food Facts…'));const o=await off(c);if(o){guess=o.nom;qte=o.qte;src='off'}}
+  if(!guess&&f&&hasKey()){openDlg(loading("Produit absent d'Open Food Facts. Je lis l'emballage…"));
+    try{const r=await ask(`Sur cette photo d'un emballage alimentaire, lis le nom du produit s'il est écrit de façon lisible (type de produit et marque). Ne déduis rien du code-barres lui-même. Si aucun nom n'est lisible, renvoie une chaîne vide. Réponds en JSON : {"nom":""}`,{images:[await shrink(f)],modelTier:'quick'});guess=(r&&r.nom)||'';if(guess)src='photo'}catch(e){}}
+  const msg={known:'Produit déjà connu.',off:'Trouvé dans Open Food Facts.',photo:"Nom lu sur l'emballage, à vérifier."}[src]||'Produit inconnu : donnez-lui un nom, il sera reconnu au prochain scan.';
+  openDlg(`<h3>Code ${esc(c)}</h3><p class="foot">${msg} <a href="https://fr.openfoodfacts.org/produit/${esc(c)}" target="_blank" rel="noopener">Voir la fiche</a></p>
+  <div class="grid2"><div><label for="bN">Produit</label><input id="bN" value="${esc(guess)}"></div><div><label for="bQ">Quantité</label><input id="bQ" value="${esc(qte)}" placeholder="ex. 1 boîte"></div><div><label for="bD">À consommer avant</label><input id="bD" type="date"></div></div>
+  <div class="row"><button class="primary" id="bOk">Ajouter</button><button id="bMore">Ajouter et scanner le suivant</button><button class="ghost" id="eX">Annuler</button></div>`);
+  $('#eX').onclick=closeDlg;
+  const add=()=>{const nom=$('#bN').value.trim();if(!nom){$('#bN').focus();return false}S.codes[c]=nom;
+    S.items.push({id:nid(),nom,qte:$('#bQ').value.trim(),zone:$('#bcZone').value,dlc:$('#bD').value,prio:false,ean:c});save();renderStock();$('#bcManual').value='';toast(nom+' ajouté');return true};
+  $('#bOk').onclick=()=>{if(add())closeDlg()};
+  $('#bMore').onclick=()=>{if(add())liveScan()}}
+
+/* scan en direct */
+let scan=null;
+function stopScan(){if(!scan)return;const s=scan;scan=null;s.stop=true;try{s.reader&&s.reader.reset()}catch(e){}if(s.stream)s.stream.getTracks().forEach(t=>t.stop())}
+$('#dlg').addEventListener('close',stopScan);
+async function liveScan(){stopScan();
+  openDlg(`<h3>Visez le code-barres</h3><video id="vid" playsinline muted autoplay></video><p class="foot">Tenez le téléphone à 10-15 cm, code bien éclairé.</p><div class="row"><button class="ghost" id="eX">Annuler</button></div>`);
+  $('#eX').onclick=closeDlg;const v=$('#vid');const me={stop:false};scan=me;
+  const found=code=>{if(me.stop)return;stopScan();if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}barcode(code,null)};
+  const fail=()=>{if(me.stop)return;stopScan();openDlg(`<h3>Caméra indisponible</h3><p>Autorisez l'accès à la caméra pour ce site, ou utilisez « Depuis une photo ».</p><div class="row"><button id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg};
+  if('BarcodeDetector' in window){try{
+      const bd=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
+      me.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+      if(me.stop){me.stream.getTracks().forEach(t=>t.stop());return}
+      v.srcObject=me.stream;await v.play();
+      const tick=async()=>{if(me.stop)return;try{const r=await bd.detect(v);if(r[0])return found(r[0].rawValue)}catch(e){}setTimeout(tick,200)};tick();return}
+    catch(e){if(me.stop)return;if(me.stream)me.stream.getTracks().forEach(t=>t.stop());me.stream=null}}
+  try{await loadZX();if(me.stop)return;me.reader=new ZXing.BrowserMultiFormatReader();
+    await me.reader.decodeFromConstraints({video:{facingMode:'environment'}},v,(res)=>{if(res)found(res.getText())})}
+  catch(e){fail()}}
+$('#bcLive').onclick=liveScan;
+
+/* ---------- réglages ---------- */
+function loadSettings(){$('#keyIn').value=getKey();$('#modelIn').value=LS('fda_model')||'claude-sonnet-5-5';
+  $('#keyMsg').textContent=hasKey()?'Clé enregistrée sur cet appareil.':'Aucune clé enregistrée.'}
+$('#keySave').onclick=()=>{try{localStorage.setItem('fda_key',$('#keyIn').value.trim());localStorage.setItem('fda_model',$('#modelIn').value)}catch(e){}loadSettings();aiState();toast('Réglages enregistrés')};
+$('#keyDel').onclick=()=>{try{localStorage.removeItem('fda_key')}catch(e){}loadSettings();aiState();toast('Clé effacée')};
+$('#keyTest').onclick=async()=>{const k=$('#keyIn').value.trim();if(!k){$('#keyMsg').textContent='Saisissez une clé.';return}
+  $('#keyMsg').textContent='Test en cours…';try{const r=await ask('Réponds exactement {"ok":true}',{modelTier:'quick'},k);$('#keyMsg').textContent=r&&r.ok?'La clé fonctionne.':'Réponse inattendue, mais la clé est acceptée.'}catch(e){$('#keyMsg').textContent=e.message}};
+$('#expBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'frigo-dabord',version:1,date:new Date().toISOString(),S,C},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='frigo-dabord-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
+$('#impBtn').onclick=()=>$('#impFile').click();
+$('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d;
+  try{d=JSON.parse(await f.text());if(!d||!d.S||!Array.isArray(d.S.items))throw 0}catch(x){toast("Ce fichier n'est pas une sauvegarde Frigo d'abord");return}
+  openDlg(`<h3>Importer la sauvegarde ?</h3><p>${d.S.items.length} aliments et ${(d.C&&d.C.saved||[]).length} recettes. Les données actuelles de cet appareil seront remplacées.</p><div class="row"><button class="primary" id="iOk">Remplacer</button><button class="ghost" id="eX">Annuler</button></div>`);
+  $('#eX').onclick=closeDlg;$('#iOk').onclick=()=>{S=Object.assign({items:[],codes:{},base:[],equip:[],prefs:{}},d.S);C=Object.assign({saved:[],last:null},d.C||{});save();$('#out').innerHTML='';renderAll();aiState();closeDlg();toast('Sauvegarde importée')}};
+$('#wipeBtn').onclick=()=>{openDlg(`<h3>Tout effacer ?</h3><p>Le garde-manger, le carnet et les codes-barres mémorisés seront supprimés de cet appareil. Cette action est définitive ; exportez d'abord si besoin.</p><div class="row"><button class="primary" id="wOk">Effacer</button><button class="ghost" id="eX">Annuler</button></div>`);
+  $('#eX').onclick=closeDlg;$('#wOk').onclick=()=>{S={items:[],codes:{},base:STAPLES.slice(0,9),equip:["Four","Plaques","Micro-ondes"],prefs:{}};C={saved:[],last:null};save();$('#out').innerHTML='';renderAll();aiState();closeDlg();toast('Données effacées')}};
+
+/* ---------- menu ---------- */
+const P=['nRepas','nPers','moment','occ','tps','niv','shopMode','budget','regime','envie','kids','restes'];
+function loadPrefs(){P.forEach(k=>{const v=S.prefs[k];if(v===undefined)return;const e=$('#'+k);if(e.type==='checkbox')e.checked=v;else e.value=v})}
+function readPrefs(){P.forEach(k=>{const e=$('#'+k);S.prefs[k]=e.type==='checkbox'?e.checked:e.value})}
+function inv(){return S.items.map(i=>{const d=days(i.dlc);return `${i.id} | ${i.nom} | ${i.qte||'quantité non précisée'} | ${Z[i.zone]} | ${d===null?'sans date':d<0?'date dépassée de '+(-d)+' j':'date dans '+d+' j'}${i.prio?' | À ÉCOULER':''}`}).join('\n')}
+const SHOP={aucune:"Aucune course : n'utilise que l'inventaire et les basiques. Si un repas est impossible sans achat, simplifie-le.",strict:"Courses réduites au strict nécessaire : un achat seulement s'il rend le repas possible, et le moins d'articles possible sur l'ensemble des repas.",plus:"Quelques produits frais peuvent être achetés pour sublimer, en restant raisonnable."};
+const RECIPE='{"repas":1,"moment":"Dîner","titre":"","pour":4,"temps_min":30,"difficulte":"simple","priorite":"quels aliments à écouler cette recette utilise","stock":[{"id":"identifiant de l\'inventaire","nom":"","quantite":""}],"basiques":["sel"],"a_acheter":[{"nom":"","quantite":""}],"etapes":["…"],"anti_gaspi":"que faire des restes, épluchures ou fanes","vigilance":"décongélation à anticiper, produit à vérifier, ou chaîne vide"}';
+function brief(p){const mon=new Date().toLocaleDateString('fr-FR',{month:'long'});
+  return `Tu es un chef anti-gaspillage qui cuisine aussi bien le quotidien d'une famille que des repas plus élaborés pour des amis. Cuisine française et du monde, produits de saison (nous sommes en ${mon}, en France).
+INVENTAIRE (identifiant | aliment | quantité | rangement | date) :
+${inv()}
+BASIQUES toujours disponibles : ${S.base.join(', ')||'aucun'}.
+ÉQUIPEMENT : ${S.equip.join(', ')||'non précisé'}.
+CONTRAINTES : ${p.nPers} personnes ; ${p.moment.toLowerCase()} ; occasion : ${p.occ==='amis'?'on reçoit des amis, cuisine plus élaborée et jolie présentation':p.occ==='mixte'?'surtout du quotidien, avec un repas plus élaboré pour recevoir':'quotidien en famille, simple et bon'} ; temps de préparation ${+p.tps?'maximum '+p.tps+' min par repas':'libre'} ; niveau ${p.niv}${p.kids?' ; il y a des enfants à table':''}.
+Allergies, régimes, aversions : ${p.regime||'aucun signalé'}. Envies : ${p.envie||'aucune en particulier'}.
+COURSES : ${SHOP[p.shopMode]}${p.budget?' Budget maximum '+p.budget+' €.':''}
+RÈGLES :
+- Utilise d'abord les aliments « À ÉCOULER » et ceux dont la date est la plus proche.
+- N'utilise comme disponible que ce qui figure dans l'inventaire (cite son identifiant) ou dans les basiques. Tout autre ingrédient va dans "a_acheter".
+- Ne dépasse pas les quantités disponibles en cumulant les repas. Quand une quantité n'est pas précisée, reste raisonnable et signale-le dans "vigilance".
+- Date dépassée : n'utilise pas les viandes, poissons, produits laitiers frais, œufs ou plats préparés concernés ; un produit sec ou une conserve (DDM) peut servir, à signaler dans "vigilance".
+- Un aliment du congélateur demande d'anticiper la décongélation : indique-le dans "vigilance".
+${p.restes?'- Les restes ou préparations d\'un repas peuvent être réutilisés dans un suivant ; dis-le dans "anti_gaspi".\n':''}- Étapes claires, quantités pour ${p.nPers} personnes, pas de texte hors JSON.`}
+let busy=false;
+$('#mform').onsubmit=async e=>{e.preventDefault();if(busy||!hasKey())return;if(!S.items.length){toast('Ajoutez d\'abord des aliments');return go('ajouter')}
+  readPrefs();save();const p=S.prefs,n=Math.max(1,Math.min(14,+p.nRepas||1));busy=true;$('#genBtn').disabled=true;
+  $('#out').innerHTML=loading(`Je compose ${n} repas avec ce que vous avez…`);
+  try{const r=await ask(brief(p)+`
+Propose ${n} repas différents et variés. Réponds uniquement en JSON :
+{"menu":[${RECIPE}],"courses":[{"nom":"","quantite":"","pour":"repas 1"}],"a_surveiller":["aliments à écouler restés inutilisés"]}`,{modelTier:'default'});
+    if(!r||!Array.isArray(r.menu))throw {message:'Réponse incomplète, relancez.'};
+    C.last={...r,date:new Date().toISOString(),prefs:{...p}};save();renderMenu(C.last)}
+  catch(err){$('#out').innerHTML=`<div class="notice">${esc(err.message)}</div>`}
+  busy=false;$('#genBtn').disabled=false};
+function lst(a,f){return (a&&a.length)?`<ul>${a.map(f).join('')}</ul>`:'<p class="foot">—</p>'}
+function recipeHTML(r,k,where){const name=id=>{const it=S.items.find(i=>i.id===id);return it?'':' <span class="foot">(plus en stock)</span>'};
+  return `<article class="recipe" data-k="${k}"><h3>${esc(r.titre)}</h3>
+  <div class="meta">${r.repas?'Repas '+esc(r.repas)+' · ':''}${esc(r.moment||'')}${r.pour?' · pour '+esc(r.pour):''}${r.temps_min?' · '+esc(r.temps_min)+' min':''}${r.difficulte?' · '+esc(r.difficulte):''}${r.cuisine?' · <strong>cuisiné</strong>':''}</div>
+  ${r.priorite?`<div class="why"><strong>Écoule :</strong> ${esc(r.priorite)}</div>`:''}
+  <div class="cols"><div><div class="k">Dans le stock</div>${lst(r.stock,s=>`<li>${esc(s.nom)}${s.quantite?' — '+esc(s.quantite):''}${where==='menu'?name(s.id):''}</li>`)}</div>
+  <div><div class="k">Basiques</div>${lst(r.basiques,s=>`<li>${esc(s)}</li>`)}</div>
+  <div><div class="k">À acheter</div>${lst(r.a_acheter,s=>`<li>${esc(s.nom)}${s.quantite?' — '+esc(s.quantite):''}</li>`)}</div></div>
+  <details style="margin-top:12px"${where==='menu'?' open':''}><summary><strong>Préparation</strong></summary><ol>${(r.etapes||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
+  ${r.anti_gaspi?`<p><strong>Anti-gaspi :</strong> ${esc(r.anti_gaspi)}</p>`:''}${r.vigilance?`<p><strong>À noter :</strong> ${esc(r.vigilance)}</p>`:''}
+  <div class="row">${where==='menu'?`<button class="small" data-a="cook">C'est cuisiné</button><button class="small" data-a="keep">Garder au carnet</button><button class="small ai" data-a="swap">Autre idée</button>`:`<button class="small" data-a="del">Retirer du carnet</button>`}</div></article>`}
+function renderMenu(m){if(!m)return;const cs=m.courses||[];
+  $('#out').innerHTML=`<h2 style="margin-top:26px">Votre menu</h2>${m.menu.map((r,k)=>recipeHTML(r,k,'menu')).join('')}
+  <div class="shop"><h3>Liste de courses</h3>${cs.length?cs.map((c,k)=>`<label><input type="checkbox" data-c="${k}"> ${esc(c.nom)}${c.quantite?' — '+esc(c.quantite):''} <span class="foot">${esc(c.pour||'')}</span></label>`).join('')+`<div class="row" style="margin-top:10px"><button class="small" id="copy">Copier la liste</button></div>`:'<p>Rien à acheter : tout vient du stock.</p>'}</div>
+  ${(m.a_surveiller||[]).length?`<div class="notice"><strong>Encore à écouler ensuite :</strong> ${m.a_surveiller.map(esc).join(', ')}</div>`:''}
+  <p class="foot">Recettes proposées par Claude à partir de votre inventaire : vérifiez les quantités et l'état des produits avant de cuisiner.</p>`;
+  aiState()}
+$('#out').addEventListener('click',async e=>{if(e.target.id==='copy'){const t=(C.last.courses||[]).map(c=>'- '+c.nom+(c.quantite?' : '+c.quantite:'')).join('\n');
+    try{await navigator.clipboard.writeText('Courses\n'+t);toast('Liste copiée')}catch(x){openDlg(`<h3>Liste de courses</h3><textarea style="min-height:200px">${esc(t)}</textarea><div class="row"><button id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg}return}
+  const b=e.target.closest('[data-a]');if(!b)return;const k=+b.closest('.recipe').dataset.k,r=C.last.menu[k];
+  if(b.dataset.a==='keep'){C.saved.unshift({...r,cuisine:false,garde:new Date().toISOString()});save();renderCarnet();toast('Gardée au carnet')}
+  if(b.dataset.a==='cook')cooked(k);
+  if(b.dataset.a==='swap'&&hasKey()&&!busy){busy=true;b.disabled=true;b.textContent='Je cherche…';
+    try{const x=await ask(brief(C.last.prefs||S.prefs)+`
+Les autres repas prévus sont : ${C.last.menu.filter((_,j)=>j!==k).map(m=>m.titre).join(' ; ')}. Ils utilisent déjà une partie du stock.
+Propose une seule recette pour le repas ${r.repas||k+1}, différente de « ${r.titre} » et des autres. Réponds uniquement en JSON : {"recette":${RECIPE}}`,{modelTier:'default'});
+      if(x&&x.recette){C.last.menu[k]=x.recette;save();renderMenu(C.last)}}catch(err){toast(err.message)}busy=false;b.disabled=false}});
+function cooked(k){const r=C.last.menu[k];const L=(r.stock||[]).map(s=>({s,it:S.items.find(i=>i.id===s.id)})).filter(x=>x.it);
+  openDlg(`<h3>${esc(r.titre)} : mise à jour du stock</h3><p class="foot">Cochez ce qui est épuisé. Pour le reste, corrigez la quantité restante.</p>
+  ${L.map((x,j)=>`<div class="rv"><input type="checkbox" data-u="${j}" aria-label="Épuisé"><span>${esc(x.it.nom)} <span class="foot">utilisé : ${esc(x.s.quantite||'?')}</span></span><input data-r="${j}" value="${esc(x.it.qte)}" aria-label="Reste"></div>`).join('')||'<p>Aucun aliment du stock à mettre à jour.</p>'}
+  <div class="row"><button class="primary" id="cOk">Valider</button><button class="ghost" id="eX">Annuler</button></div>`);
+  $('#eX').onclick=closeDlg;
+  $('#cOk').onclick=()=>{L.forEach((x,j)=>{if($(`[data-u="${j}"]`).checked)S.items=S.items.filter(i=>i.id!==x.it.id);else{x.it.qte=$(`[data-r="${j}"]`).value.trim();x.it.prio=false}});
+    r.cuisine=true;save();renderStock();renderMenu(C.last);closeDlg();toast('Stock mis à jour')}}
+
+/* ---------- carnet ---------- */
+function renderCarnet(){$('#carnet').innerHTML=C.saved.length?C.saved.map((r,k)=>recipeHTML(r,k,'carnet')).join(''):'<p class="empty">Aucune recette gardée. Depuis un menu, « Garder au carnet » les range ici.</p>'}
+$('#carnet').addEventListener('click',e=>{const b=e.target.closest('[data-a=del]');if(!b)return;C.saved.splice(+b.closest('.recipe').dataset.k,1);save();renderCarnet()});
+
+/* ---------- navigation ---------- */
+const V={stock:'stock',ajouter:'ajouter',menu:'menu',carnet:'carnet',reglages:'reglages'};
+function go(v){v=V[v]||'stock';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
+  if(location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){}}}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+local();renderAll();loadSettings();aiState();go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
