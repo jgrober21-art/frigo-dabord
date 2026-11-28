@@ -22,7 +22,7 @@ Les compteurs repartent à zéro chaque jour à minuit UTC. Pour changer un quot
    - `ANTHROPIC_KEY`, type Secret : une clé créée exprès pour le relais sur console.anthropic.com
    - `CODES`, type Secret : par exemple `{"marie-e6twj":"Marie","paul-qa67n":"Paul"}`
    - facultatif, type Text : `MENUS_PAR_JOUR`, `PHOTOS_PAR_JOUR`, `TOTAL_PAR_JOUR`
-7. Noter l'adresse du Worker (`https://frigo-relais.<sous-domaine>.workers.dev`) et la reporter dans `index.html`, constante `RELAY`.
+7. Noter l'adresse du Worker et la reporter dans `index.html`, constante `RELAY`. Adresse actuelle : `https://frigo.jgrober21.workers.dev`.
 
 ## Gestion
 

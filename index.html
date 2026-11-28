@@ -247,7 +247,7 @@ function urg(i){const d=days(i.dlc);return (i.prio?-100:0)+(d===null?999:d)}
 function local(){try{const a=localStorage.getItem('fda_s'),b=localStorage.getItem('fda_c');if(a)S=Object.assign(S,JSON.parse(a));if(b)C=Object.assign(C,JSON.parse(b))}catch(e){}}
 function save(){try{localStorage.setItem('fda_s',JSON.stringify(S));localStorage.setItem('fda_c',JSON.stringify(C));$('#saveNote').textContent='Enregistré sur cet appareil.'}catch(e){$('#saveNote').textContent="Enregistrement impossible dans ce navigateur (navigation privée ?). Pensez à exporter."}}
 const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
-const RELAY='';
+const RELAY='https://frigo.jgrober21.workers.dev';
 const getKey=()=>LS('fda_key').trim();
 const getCode=()=>LS('fda_code').trim();
 const hasKey=()=>!!getKey()||(!!getCode()&&!!RELAY);
