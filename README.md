@@ -17,3 +17,4 @@ Adresse : https://jgrober21-art.github.io/frigo-dabord/
 - La reconnaissance par photo et la composition des menus utilisent l'API Claude d'Anthropic. Chaque utilisateur saisit sa propre clé dans Réglages ; elle est gardée dans son navigateur et n'est envoyée qu'à api.anthropic.com. L'usage est facturé sur le compte Anthropic de la clé.
 - Les données produits proviennent d'Open Food Facts (licence ODbL).
  
+ 
