@@ -187,8 +187,16 @@ video{width:100%;border-radius:12px;background:#000;max-height:60vh;object-fit:c
     <h2>Réglages</h2>
     <div class="cards">
       <div class="card">
-        <h3>Clé API Claude</h3>
-        <p>La reconnaissance par photo et la composition des menus passent par l'API d'Anthropic, facturée à l'usage sur votre compte. La clé reste dans ce navigateur, sur cet appareil, et n'est envoyée qu'à api.anthropic.com. Créer une clé : <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
+        <h3>Code famille</h3>
+        <p>Si l'on vous a donné un code famille, saisissez-le ici : les menus et les photos fonctionnent sans clé ni paiement de votre part, dans la limite d'un quota quotidien.</p>
+        <label for="famIn">Code</label>
+        <input id="famIn" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="row"><button class="primary" id="famSave">Enregistrer et tester</button><button class="ghost" id="famDel">Effacer</button></div>
+        <p class="foot" id="famMsg" style="margin-top:10px"></p>
+      </div>
+      <div class="card">
+        <h3>Ou votre propre clé API</h3>
+        <p>Sans code famille, vous pouvez utiliser votre propre clé API Anthropic, facturée à l'usage sur votre compte. Si une clé est saisie, elle passe avant le code. La clé reste dans ce navigateur, sur cet appareil, et n'est envoyée qu'à api.anthropic.com. Créer une clé : <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
         <label for="keyIn">Clé (commence par sk-ant-)</label>
         <input id="keyIn" type="password" autocomplete="off" spellcheck="false">
         <label for="modelIn" style="margin-top:10px">Modèle pour les menus et les photos</label>
@@ -239,11 +247,13 @@ function urg(i){const d=days(i.dlc);return (i.prio?-100:0)+(d===null?999:d)}
 function local(){try{const a=localStorage.getItem('fda_s'),b=localStorage.getItem('fda_c');if(a)S=Object.assign(S,JSON.parse(a));if(b)C=Object.assign(C,JSON.parse(b))}catch(e){}}
 function save(){try{localStorage.setItem('fda_s',JSON.stringify(S));localStorage.setItem('fda_c',JSON.stringify(C));$('#saveNote').textContent='Enregistré sur cet appareil.'}catch(e){$('#saveNote').textContent="Enregistrement impossible dans ce navigateur (navigation privée ?). Pensez à exporter."}}
 const LS=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const RELAY='';
 const getKey=()=>LS('fda_key').trim();
-const hasKey=()=>!!getKey();
+const getCode=()=>LS('fda_code').trim();
+const hasKey=()=>!!getKey()||(!!getCode()&&!!RELAY);
 function aiState(){
-  $('#aiNote').innerHTML=hasKey()?'':`<div class="notice">Pour la reconnaissance par photo et la composition des menus, ajoutez votre clé API dans <a href="#reglages">Réglages</a>. La saisie manuelle et le code-barres fonctionnent sans clé.</div>`;
-  const o=$('#out');if(hasKey()&&$('#nokey'))o.innerHTML='';if(!hasKey()&&!o.innerHTML)o.innerHTML=`<div class="notice" id="nokey">Ajoutez votre clé API dans <a href="#reglages">Réglages</a> pour composer des menus.</div>`}
+  $('#aiNote').innerHTML=hasKey()?'':`<div class="notice">Pour la reconnaissance par photo et la composition des menus, saisissez votre code famille ou votre clé API dans <a href="#reglages">Réglages</a>. La saisie manuelle et le code-barres fonctionnent sans clé.</div>`;
+  const o=$('#out');if(hasKey()&&$('#nokey'))o.innerHTML='';if(!hasKey()&&!o.innerHTML)o.innerHTML=`<div class="notice" id="nokey">Saisissez votre code famille ou votre clé API dans <a href="#reglages">Réglages</a> pour composer des menus.</div>`}
 
 /* ---------- rendu ---------- */
 function renderStats(){const n=S.items.length,u=S.items.filter(i=>{const d=days(i.dlc);return i.prio||(d!==null&&d<=2)}).length;
@@ -292,18 +302,25 @@ $('#txBtn').onclick=()=>{const z=$('#txZone').value;const L=$('#txIn').value.spl
 
 /* ---------- appels à Claude ---------- */
 function b64(blob){return new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(blob)})}
-function needKey(){openDlg(`<h3>Clé API nécessaire</h3><p>La composition des menus et la reconnaissance par photo passent par l'API Claude. Collez votre clé dans Réglages, puis cliquez sur Enregistrer.</p><div class="row"><button class="primary" id="gK">Aller aux réglages</button><button class="ghost" id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg;$('#gK').onclick=()=>{closeDlg();go('reglages');$('#keyIn').focus()}}
-async function ask(prompt,opts={},keyOverride){const key=keyOverride||getKey();if(!key)throw {message:'Ajoutez votre clé API dans Réglages.'};
+function needKey(){openDlg(`<h3>Code famille ou clé API</h3><p>La composition des menus et la reconnaissance par photo demandent un code famille ou une clé API. Saisissez-le dans Réglages.</p><div class="row"><button class="primary" id="gK">Aller aux réglages</button><button class="ghost" id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg;$('#gK').onclick=()=>{closeDlg();go('reglages');$('#famIn').focus()}}
+async function ask(prompt,opts={},keyOverride){
+  const key=keyOverride===undefined?getKey():keyOverride, code=getCode();
+  const viaRelay=!key&&!!code&&!!RELAY;
+  if(!key&&!viaRelay)throw {message:code&&!RELAY?"Le relais familial n'est pas encore installé.":'Saisissez votre code famille ou votre clé API dans Réglages.'};
   const quick=opts.modelTier==='quick';
   const model=quick?'claude-haiku-5-5':(LS('fda_model')||'claude-sonnet-5-5');
   const content=[];for(const im of (opts.images||[]))content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(im)}});
   content.push({type:'text',text:prompt+'\nRéponds uniquement avec le JSON demandé, sans texte autour ni balises de code.'});
+  const messages=[{role:'user',content}];
   let r;
-  try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model,max_tokens:quick?400:16000,messages:[{role:'user',content}]})})}
-  catch(e){throw {message:"Connexion à l'API impossible. Vérifiez le réseau."}}
+  try{r=viaRelay
+    ?await fetch(RELAY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,kind:opts.kind||'menu',messages})})
+    :await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model,max_tokens:quick?400:16000,messages})})}
+  catch(e){throw {message:"Connexion impossible. Vérifiez le réseau."}}
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){const m=(j.error&&j.error.message)||('Erreur '+r.status);
+  if(!r.ok){const m=typeof j.error==='string'?j.error:(j.error&&j.error.message)||('Erreur '+r.status);
+    if(viaRelay)throw {message:r.status===400&&/credit/i.test(m)?'Le crédit du relais familial est épuisé : prévenez Jacques.':m};
     throw {message:r.status===401?'Clé API refusée : vérifiez-la dans Réglages.':r.status===429?'Limite atteinte : réessayez dans un moment.':r.status===400&&/credit/i.test(m)?'Crédit API épuisé sur votre compte Anthropic.':m}}
   if(j.stop_reason==='max_tokens')throw {message:'Réponse trop longue, coupée : demandez moins de repas à la fois.'};
   const t=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
@@ -321,7 +338,7 @@ $('#phFile').onchange=async e=>{const fs=[...e.target.files].slice(0,4);e.target
     const r=await ask(`Tu inventories des aliments à partir de photos de frigo, congélateur ou placard, pour une appli anti-gaspillage.
 Liste uniquement les aliments réellement visibles. Ne devine pas ce qui est caché ou illisible.
 Pour chaque aliment : "nom" (nom courant en français, marque seulement si elle est lisible), "qte" (estimation courte : "1 pot", "environ 300 g", "un reste"), "zone" (${zf?`"${zf}"`:'"frigo", "congel" ou "placard" selon la photo'}), "dlc" (date au format AAAA-MM-JJ uniquement si elle est lisible, sinon ""), "sur" (true si identification certaine, false si à vérifier).
-Réponds uniquement en JSON : {"aliments":[{"nom":"","qte":"","zone":"","dlc":"","sur":true}]}`,{images:imgs,modelTier:'default'});
+Réponds uniquement en JSON : {"aliments":[{"nom":"","qte":"","zone":"","dlc":"","sur":true}]}`,{images:imgs,modelTier:'default',kind:'photo'});
     review((r&&r.aliments)||[])}
   catch(err){openDlg(`<h3>Photo non analysée</h3><p>${esc(err.message)}</p><div class="row"><button id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg}};
 function review(L){if(!L.length){openDlg(`<h3>Aucun aliment reconnu</h3><p>Essayez une photo plus proche et mieux éclairée.</p><div class="row"><button id="eX">Fermer</button></div>`);$('#eX').onclick=closeDlg;return}
@@ -351,7 +368,7 @@ async function off(c){try{const r=await fetch('https://world.openfoodfacts.org/a
 async function barcode(c,f){let guess=S.codes[c]||'',qte='',src=guess?'known':'';
   if(!guess){openDlg(loading('Code '+c+' : recherche dans Open Food Facts…'));const o=await off(c);if(o){guess=o.nom;qte=o.qte;src='off'}}
   if(!guess&&f&&hasKey()){openDlg(loading("Produit absent d'Open Food Facts. Je lis l'emballage…"));
-    try{const r=await ask(`Sur cette photo d'un emballage alimentaire, lis le nom du produit s'il est écrit de façon lisible (type de produit et marque). Ne déduis rien du code-barres lui-même. Si aucun nom n'est lisible, renvoie une chaîne vide. Réponds en JSON : {"nom":""}`,{images:[await shrink(f)],modelTier:'quick'});guess=(r&&r.nom)||'';if(guess)src='photo'}catch(e){}}
+    try{const r=await ask(`Sur cette photo d'un emballage alimentaire, lis le nom du produit s'il est écrit de façon lisible (type de produit et marque). Ne déduis rien du code-barres lui-même. Si aucun nom n'est lisible, renvoie une chaîne vide. Réponds en JSON : {"nom":""}`,{images:[await shrink(f)],modelTier:'quick',kind:'label'});guess=(r&&r.nom)||'';if(guess)src='photo'}catch(e){}}
   const msg={known:'Produit déjà connu.',off:'Trouvé dans Open Food Facts.',photo:"Nom lu sur l'emballage, à vérifier."}[src]||'Produit inconnu : donnez-lui un nom, il sera reconnu au prochain scan.';
   openDlg(`<h3>Code ${esc(c)}</h3><p class="foot">${msg} <a href="https://fr.openfoodfacts.org/produit/${esc(c)}" target="_blank" rel="noopener">Voir la fiche</a></p>
   <div class="grid2"><div><label for="bN">Produit</label><input id="bN" value="${esc(guess)}"></div><div><label for="bQ">Quantité</label><input id="bQ" value="${esc(qte)}" placeholder="ex. 1 boîte"></div><div><label for="bD">À consommer avant</label><input id="bD" type="date"></div></div>
@@ -384,12 +401,20 @@ async function liveScan(){stopScan();
 $('#bcLive').onclick=liveScan;
 
 /* ---------- réglages ---------- */
-function loadSettings(){$('#keyIn').value=getKey();$('#modelIn').value=LS('fda_model')||'claude-sonnet-5-5';
+function loadSettings(){$('#famIn').value=getCode();$('#famMsg').textContent=getCode()?'Code enregistré sur cet appareil.':'';$('#keyIn').value=getKey();$('#modelIn').value=LS('fda_model')||'claude-sonnet-5-5';
   $('#keyMsg').textContent=hasKey()?'Clé enregistrée sur cet appareil.':'Aucune clé enregistrée.'}
+$('#famSave').onclick=async()=>{const c=$('#famIn').value.trim();if(!c){$('#famMsg').textContent='Saisissez le code.';return}
+  if(!RELAY){try{localStorage.setItem('fda_code',c)}catch(e){}$('#famMsg').textContent="Code enregistré, mais le relais familial n'est pas encore installé.";return}
+  $('#famMsg').textContent='Vérification…';
+  try{const r=await fetch(RELAY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:c,kind:'test'})});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw {message:typeof j.error==='string'?j.error:'Code refusé.'};
+    try{localStorage.setItem('fda_code',c)}catch(e){}aiState();$('#famMsg').textContent='Code accepté'+(j.qui?' : bonjour '+j.qui+' !':'.')}
+  catch(e){$('#famMsg').textContent=e.message||'Relais injoignable.'}};
+$('#famDel').onclick=()=>{try{localStorage.removeItem('fda_code')}catch(e){}loadSettings();aiState();toast('Code effacé')};
 $('#keySave').onclick=()=>{try{localStorage.setItem('fda_key',$('#keyIn').value.trim());localStorage.setItem('fda_model',$('#modelIn').value)}catch(e){}loadSettings();aiState();toast('Réglages enregistrés')};
 $('#keyDel').onclick=()=>{try{localStorage.removeItem('fda_key')}catch(e){}loadSettings();aiState();toast('Clé effacée')};
 $('#keyTest').onclick=async()=>{const k=$('#keyIn').value.trim();if(!k){$('#keyMsg').textContent='Saisissez une clé.';return}
-  $('#keyMsg').textContent='Test en cours…';try{const r=await ask('Réponds exactement {"ok":true}',{modelTier:'quick'},k);try{localStorage.setItem('fda_key',k);localStorage.setItem('fda_model',$('#modelIn').value)}catch(x){}aiState();$('#keyMsg').textContent='La clé fonctionne et est enregistrée.'}catch(e){$('#keyMsg').textContent=e.message}};
+  $('#keyMsg').textContent='Test en cours…';try{const r=await ask('Réponds exactement {"ok":true}',{modelTier:'quick',kind:'test'},k);try{localStorage.setItem('fda_key',k);localStorage.setItem('fda_model',$('#modelIn').value)}catch(x){}aiState();$('#keyMsg').textContent='La clé fonctionne et est enregistrée.'}catch(e){$('#keyMsg').textContent=e.message}};
 $('#expBtn').onclick=()=>{const blob=new Blob([JSON.stringify({app:'frigo-dabord',version:1,date:new Date().toISOString(),S,C},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='frigo-dabord-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
 $('#impBtn').onclick=()=>$('#impFile').click();
@@ -429,7 +454,7 @@ $('#mform').onsubmit=async e=>{e.preventDefault();if(busy)return;if(!hasKey())re
   $('#out').innerHTML=loading(`Je compose ${n} repas avec ce que vous avez…`);
   try{const r=await ask(brief(p)+`
 Propose ${n} repas différents et variés. Réponds uniquement en JSON :
-{"menu":[${RECIPE}],"courses":[{"nom":"","quantite":"","pour":"repas 1"}],"a_surveiller":["aliments à écouler restés inutilisés"]}`,{modelTier:'default'});
+{"menu":[${RECIPE}],"courses":[{"nom":"","quantite":"","pour":"repas 1"}],"a_surveiller":["aliments à écouler restés inutilisés"]}`,{modelTier:'default',kind:'menu'});
     if(!r||!Array.isArray(r.menu))throw {message:'Réponse incomplète, relancez.'};
     C.last={...r,date:new Date().toISOString(),prefs:{...p}};save();renderMenu(C.last)}
   catch(err){$('#out').innerHTML=`<div class="notice">${esc(err.message)}</div>`}
@@ -460,7 +485,7 @@ $('#out').addEventListener('click',async e=>{if(e.target.id==='copy'){const t=(C
   if(b.dataset.a==='swap'&&!busy){busy=true;b.disabled=true;b.textContent='Je cherche…';
     try{const x=await ask(brief(C.last.prefs||S.prefs)+`
 Les autres repas prévus sont : ${C.last.menu.filter((_,j)=>j!==k).map(m=>m.titre).join(' ; ')}. Ils utilisent déjà une partie du stock.
-Propose une seule recette pour le repas ${r.repas||k+1}, différente de « ${r.titre} » et des autres. Réponds uniquement en JSON : {"recette":${RECIPE}}`,{modelTier:'default'});
+Propose une seule recette pour le repas ${r.repas||k+1}, différente de « ${r.titre} » et des autres. Réponds uniquement en JSON : {"recette":${RECIPE}}`,{modelTier:'default',kind:'swap'});
       if(x&&x.recette){C.last.menu[k]=x.recette;save();renderMenu(C.last)}}catch(err){toast(err.message)}busy=false;b.disabled=false}});
 function cooked(k){const r=C.last.menu[k];const L=(r.stock||[]).map(s=>({s,it:S.items.find(i=>i.id===s.id)})).filter(x=>x.it);
   openDlg(`<h3>${esc(r.titre)} : mise à jour du stock</h3><p class="foot">Cochez ce qui est épuisé. Pour le reste, corrigez la quantité restante.</p>
